@@ -1,5 +1,5 @@
 import { addDays, diffDays } from './dates.js';
-import { activeGames, liveEntries } from './model.js';
+import { activeGames, canonical, liveEntries, scheduledOn } from './model.js';
 
 function streakEndingAt(daySet, endDay) {
   let n = 0;
@@ -33,10 +33,16 @@ export function gameStats(data, gameId, todayDay) {
   const days = [...new Set(entries.map((e) => e.day))];
   const daySet = new Set(days);
   const scores = entries.map((e) => e.score).filter((s) => typeof s === 'number' && Number.isFinite(s));
-  const { current, atRisk } = currentStreak(daySet, todayDay);
+  // A seasonal game (e.g. Advent of Code) keeps its final streak once its season is over.
+  const until = canonical(data).games.find((g) => g.id === gameId)?.activeUntil;
+  const ended = !!until && todayDay > until;
+  const { current, atRisk } = ended
+    ? { current: streakEndingAt(daySet, until), atRisk: false }
+    : currentStreak(daySet, todayDay);
   return {
     current,
     atRisk,
+    ended,
     longest: longestRun(days),
     total: days.length,
     doneToday: daySet.has(todayDay),
@@ -47,8 +53,8 @@ export function gameStats(data, gameId, todayDay) {
   };
 }
 
-// A day counts for the all-dailies streak when every game that existed that day was done,
-// so adding a new game doesn't wipe out the existing streak.
+// A day counts for the all-dailies streak when every game due that day was done, so adding a
+// new game doesn't wipe out the existing streak and seasonal games stop counting after they end.
 export function overallStats(data, todayDay) {
   const games = activeGames(data);
   const ids = new Set(games.map((g) => g.id));
@@ -58,7 +64,7 @@ export function overallStats(data, todayDay) {
     if (!perDay.has(e.day)) perDay.set(e.day, new Set());
     perDay.get(e.day).add(e.gameId);
   }
-  const requiredOn = (day) => games.filter((g) => !g.addedOn || g.addedOn <= day);
+  const requiredOn = (day) => games.filter((g) => scheduledOn(g, day));
   const allDays = [...perDay.entries()]
     .filter(([day, set]) => {
       const req = requiredOn(day);
@@ -68,9 +74,11 @@ export function overallStats(data, todayDay) {
     .sort();
   const allSet = new Set(allDays);
   const { current, atRisk } = currentStreak(allSet, todayDay);
+  const dueToday = requiredOn(todayDay);
+  const doneSet = perDay.get(todayDay) || new Set();
   return {
-    gameCount: games.length,
-    doneToday: perDay.get(todayDay)?.size || 0,
+    gameCount: dueToday.length,
+    doneToday: dueToday.filter((g) => doneSet.has(g.id)).length,
     allCurrent: current,
     allAtRisk: atRisk,
     allLongest: longestRun(allDays),

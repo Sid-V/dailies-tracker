@@ -2,7 +2,7 @@
 // Runs in GitHub Actions in the private data repo (see reminders/reminders.yml).
 import { readFile } from 'node:fs/promises';
 import { pathToFileURL } from 'node:url';
-import { activeGames, findEntry, normalize, withDefaults } from '../js/model.js';
+import { findEntry, gamesDueOn, normalize, withDefaults } from '../js/model.js';
 import { gameStats } from '../js/stats.js';
 
 export function localParts(now, tz) {
@@ -55,8 +55,8 @@ export function buildReminder(data, { now = new Date(), tz, trackerUrl, slot, te
   if (!test && !slot) return null;
 
   const d = withDefaults(normalize(data));
-  const pending = activeGames(d)
-    .filter((g) => (!g.addedOn || g.addedOn <= day) && !findEntry(d, g.id, day))
+  const pending = gamesDueOn(d, day)
+    .filter((g) => !findEntry(d, g.id, day))
     .map((g) => ({ game: g, streak: gameStats(d, g.id, day).current }));
 
   if (!pending.length && !test) return null;

@@ -2,6 +2,7 @@ import { today, addDays, dayRange, formatDay } from './dates.js';
 import {
   DETECTORS,
   activeGames,
+  gamesDueOn,
   canonical,
   emptyData,
   findEntry,
@@ -183,7 +184,7 @@ function render() {
 // ---------- views ----------
 
 function renderToday(t) {
-  const games = activeGames(data);
+  const games = gamesDueOn(data, t);
   const o = overallStats(data, t);
   const cards = games
     .map((g) => {
@@ -246,8 +247,8 @@ function renderStats(t) {
       return `<a class="stat-row" href="#game/${encodeURIComponent(g.id)}">
           <span class="emoji">${esc(g.emoji || '🎮')}</span>
           <span class="name">${esc(g.name)}</span>
-          <span>🔥 ${s.current}</span>
-          <span class="muted">best ${s.longest} · ${s.total} days</span>
+          <span>${s.ended ? '🏁' : '🔥'} ${s.current}</span>
+          <span class="muted">best ${s.longest} · ${s.total} days${s.ended ? ' · season over' : g.addedOn && g.addedOn > t ? ' · starts ' + esc(formatDay(g.addedOn)) : ''}</span>
         </a>`;
     })
     .join('');
@@ -402,7 +403,9 @@ const gameFields = (g, detectorOpts) => `
   <label class="row"><input type="checkbox" name="noscore"${g.id && !hasScore(g) ? ' checked' : ''} /> Done / not done only (no score)</label>
   <label>Score label <input name="label" value="${esc(g.score?.label || '')}" placeholder="pts" /></label>
   <label>Score max <input name="max" type="number" step="any" value="${esc(g.score?.max ?? '')}" placeholder="(none)" /></label>
-  <label>Auto-detect <select name="detector">${detectorOpts(g.detector)}</select></label>`;
+  <label>Auto-detect <select name="detector">${detectorOpts(g.detector)}</select></label>
+  <label>Active from <input name="addedOn" type="date" value="${esc(g.addedOn || '')}" /></label>
+  <label>Active until <input name="activeUntil" type="date" value="${esc(g.activeUntil || '')}" /> <span class="muted small">leave empty for every day</span></label>`;
 
 // ---------- day dialog ----------
 
@@ -539,8 +542,11 @@ view.addEventListener('submit', async (ev) => {
       emoji: f.emoji.value.trim(),
       score: f.noscore.checked ? null : { label: f.label.value.trim(), max: parseScore(f.max.value) },
       detector: f.detector.value || null,
+      addedOn: f.addedOn.value || existing?.addedOn || today(),
+      activeUntil: f.activeUntil.value || null,
       archived: f.archived ? f.archived.checked : false,
     };
+    if (game.activeUntil && game.activeUntil < game.addedOn) return alert('"Active until" must be on or after "Active from".');
     flash = id ? `Saved ${game.name}.` : `Added ${game.name}.`;
     persist(upsertGame(data, game));
     return;

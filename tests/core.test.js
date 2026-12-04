@@ -6,6 +6,7 @@ import {
   activeGames,
   findEntry,
   formatScore,
+  gamesDueOn,
   hasScore,
   merge,
   removeEntry,
@@ -31,9 +32,16 @@ test('dates: addDays/diffDays across month, year and DST boundaries', () => {
 
 test('model: defaults are seeded once and are archivable', () => {
   const d = withDefaults(emptyData());
-  assert.deepEqual(d.games.map((g) => g.id), ['catfishing', 'farflung', 'leetcode']);
+  assert.deepEqual(d.games.map((g) => g.id), [
+    'catfishing',
+    'farflung',
+    'leetcode',
+    'advent-of-code',
+    'advent-of-system-design',
+    'devmaxx-daily',
+  ]);
   const archived = upsertGame(d, { ...d.games[0], archived: true });
-  assert.deepEqual(activeGames(withDefaults(archived)).map((g) => g.id), ['farflung', 'leetcode']);
+  assert.deepEqual(activeGames(withDefaults(archived)).map((g) => g.id).slice(0, 2), ['farflung', 'leetcode']);
   assert.equal(hasScore(d.games.find((g) => g.id === 'leetcode')), false);
   assert.equal(hasScore(d.games[0]), true);
 });
@@ -65,7 +73,7 @@ test('model: upsertGame creates unique ids and appends order', () => {
   d = upsertGame(d, { name: 'Far Flung', url: 'https://y.test' });
   const ids = d.games.map((g) => g.id);
   assert.ok(ids.includes('far-flung') && ids.includes('far-flung-2'));
-  assert.equal(d.games.at(-1).order, 4);
+  assert.equal(d.games.at(-1).order, 7);
 });
 
 test('model: tombstone wins a timestamp tie; slow clocks still overwrite', () => {
@@ -104,6 +112,25 @@ test('stats: future-dated entries are ignored until their day', () => {
   assert.deepEqual([s.total, s.best, s.longest], [1, 2, 1]);
 });
 
+test('stats: December-only items are due Dec 3–31 and stop counting afterwards', () => {
+  const ids = (day) => gamesDueOn(withDefaults(emptyData()), day).map((g) => g.id);
+  assert.ok(!ids('2026-12-02').includes('advent-of-code'));
+  assert.deepEqual(ids('2026-12-03').slice(3), ['advent-of-code', 'advent-of-system-design', 'devmaxx-daily']);
+  assert.ok(ids('2026-12-31').includes('advent-of-system-design'));
+  assert.deepEqual(ids('2027-01-01').slice(3), ['devmaxx-daily']);
+
+  // Do everything Dec 30–Jan 2; the all-dailies streak must survive the advent items ending.
+  let d = withDefaults(emptyData());
+  for (const day of ['2026-12-30', '2026-12-31', '2027-01-01', '2027-01-02']) {
+    for (const g of gamesDueOn(d, day)) d = setEntry(d, { gameId: g.id, day });
+  }
+  const o = overallStats(d, '2027-01-02');
+  assert.deepEqual([o.allCurrent, o.gameCount, o.doneToday], [4, 4, 4]);
+
+  const aoc = gameStats(d, 'advent-of-code', '2027-01-05');
+  assert.deepEqual([aoc.ended, aoc.current, aoc.atRisk], [true, 2, false], 'ended season keeps its final streak');
+});
+
 test('model: formatScore', () => {
   assert.equal(formatScore({ score: { max: 10 } }, { score: 3 }), '3/10');
   assert.equal(formatScore({ score: { label: 'pts' } }, { score: 320 }), '320 pts');
@@ -136,7 +163,7 @@ test('stats: all-dailies streak requires every active game', () => {
   for (const day of ['2026-11-19', '2026-11-20', '2026-11-21']) d = setEntry(d, { gameId: 'catfishing', day });
   for (const day of ['2026-11-20', '2026-11-21']) d = setEntry(d, { gameId: 'farflung', day });
   const o = overallStats(d, '2026-11-21');
-  assert.deepEqual([o.allCurrent, o.allLongest, o.doneToday, o.gameCount, o.daysPlayed], [2, 2, 2, 3, 3]);
+  assert.deepEqual([o.allCurrent, o.allLongest, o.doneToday, o.gameCount, o.daysPlayed], [2, 2, 2, 2, 3]);
 });
 
 test('stats: LeetCode (no score) counts toward the all-dailies streak from the day it was added', () => {

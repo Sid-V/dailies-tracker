@@ -39,6 +39,44 @@ export const DEFAULT_GAMES = [
     addedOn: '2026-11-24',
     updatedAt: EPOCH,
   },
+  {
+    id: 'advent-of-code',
+    name: 'Advent of Code',
+    url: 'https://adventofcode.com/',
+    emoji: '🎄',
+    score: null,
+    detector: null,
+    order: 3,
+    archived: false,
+    addedOn: '2026-12-03',
+    activeUntil: '2026-12-31',
+    updatedAt: EPOCH,
+  },
+  {
+    id: 'advent-of-system-design',
+    name: 'Advent of System Design',
+    url: 'https://www.devmaxx.dev/advent',
+    emoji: '🎁',
+    score: null,
+    detector: null,
+    order: 4,
+    archived: false,
+    addedOn: '2026-12-03',
+    activeUntil: '2026-12-31',
+    updatedAt: EPOCH,
+  },
+  {
+    id: 'devmaxx-daily',
+    name: 'Devmaxx daily',
+    url: 'https://www.devmaxx.dev/',
+    emoji: '🧠',
+    score: null,
+    detector: null,
+    order: 5,
+    archived: false,
+    addedOn: '2026-12-03',
+    updatedAt: EPOCH,
+  },
 ];
 
 // `score: null` marks a plain done / not-done item.
@@ -123,6 +161,12 @@ export function withDefaults(data) {
 
 export const activeGames = (data) =>
   canonical(data).games.filter((g) => !g.archived);
+
+// A game is due on a day between its addedOn and optional activeUntil (both inclusive).
+export const scheduledOn = (game, day) =>
+  !game.archived && (!game.addedOn || game.addedOn <= day) && (!game.activeUntil || day <= game.activeUntil);
+
+export const gamesDueOn = (data, day) => activeGames(data).filter((g) => scheduledOn(g, day));
 
 export const liveEntries = (data) => normalize(data).entries.filter((e) => !e.deleted);
 

@@ -80,6 +80,18 @@ test('remind: LeetCode is included from the day it was added', () => {
   assert.equal(buildReminder(d, { now: pst(day, '20:30'), tz, slot: 'evening' }), null);
 });
 
+test('remind: December items are included in December only', () => {
+  let d = withDefaults(emptyData());
+  for (const id of ['catfishing', 'farflung', 'leetcode']) {
+    d = setEntry(d, { gameId: id, day: '2026-12-10' });
+    d = setEntry(d, { gameId: id, day: '2027-01-10' });
+  }
+  const dec = buildReminder(d, { now: pst('2026-12-10', '20:30'), tz, slot: 'evening' });
+  assert.equal(dec.title, 'Still to play: Advent of Code, Advent of System Design, Devmaxx daily');
+  const jan = buildReminder(d, { now: pst('2027-01-10', '20:30'), tz, slot: 'evening' });
+  assert.equal(jan.title, 'Still to play: Devmaxx daily');
+});
+
 test('remind: archived games are ignored', () => {
   const d = withDefaults(emptyData());
   d.games = d.games.map((g) => (g.id === 'farflung' ? { ...g, archived: true } : g));
