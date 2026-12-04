@@ -112,23 +112,37 @@ test('stats: future-dated entries are ignored until their day', () => {
   assert.deepEqual([s.total, s.best, s.longest], [1, 2, 1]);
 });
 
-test('stats: December-only items are due Dec 3–31 and stop counting afterwards', () => {
+test('stats: advent items run Dec 1–12 (Code) and Dec 1–31 (System Design), then stop counting', () => {
   const ids = (day) => gamesDueOn(withDefaults(emptyData()), day).map((g) => g.id);
-  assert.ok(!ids('2026-12-02').includes('advent-of-code'));
-  assert.deepEqual(ids('2026-12-03').slice(3), ['advent-of-code', 'advent-of-system-design', 'devmaxx-daily']);
+  assert.ok(!ids('2026-11-30').includes('advent-of-code'));
+  assert.deepEqual(ids('2026-12-01').slice(3), ['advent-of-code', 'advent-of-system-design']);
+  assert.ok(ids('2026-12-12').includes('advent-of-code'));
+  assert.deepEqual(ids('2026-12-13').slice(3), ['advent-of-system-design', 'devmaxx-daily']);
   assert.ok(ids('2026-12-31').includes('advent-of-system-design'));
   assert.deepEqual(ids('2027-01-01').slice(3), ['devmaxx-daily']);
 
-  // Do everything Dec 30–Jan 2; the all-dailies streak must survive the advent items ending.
+  // Do everything Dec 11–14; the all-dailies streak must survive Advent of Code ending.
   let d = withDefaults(emptyData());
-  for (const day of ['2026-12-30', '2026-12-31', '2027-01-01', '2027-01-02']) {
+  for (const day of ['2026-12-11', '2026-12-12', '2026-12-13', '2026-12-14']) {
     for (const g of gamesDueOn(d, day)) d = setEntry(d, { gameId: g.id, day });
   }
-  const o = overallStats(d, '2027-01-02');
-  assert.deepEqual([o.allCurrent, o.gameCount, o.doneToday], [4, 4, 4]);
+  const o = overallStats(d, '2026-12-14');
+  assert.deepEqual([o.allCurrent, o.gameCount, o.doneToday], [4, 5, 5]);
 
-  const aoc = gameStats(d, 'advent-of-code', '2027-01-05');
+  const aoc = gameStats(d, 'advent-of-code', '2026-12-20');
   assert.deepEqual([aoc.ended, aoc.current, aoc.atRisk], [true, 2, false], 'ended season keeps its final streak');
+});
+
+test('model: corrected built-in defaults replace stale seeded copies but not user edits', () => {
+  const stale = {
+    games: [{ id: 'advent-of-code', name: 'Advent of Code', addedOn: '2026-12-03', activeUntil: '2026-12-31', updatedAt: '1970-01-01T00:00:00.000Z' }],
+    entries: [],
+  };
+  const fixed = withDefaults(stale).games.find((g) => g.id === 'advent-of-code');
+  assert.deepEqual([fixed.addedOn, fixed.activeUntil], ['2026-12-01', '2026-12-12']);
+
+  const edited = upsertGame(withDefaults(emptyData()), { ...fixed, activeUntil: '2026-12-25' }, at('2026-12-05T00:00:00Z'));
+  assert.equal(withDefaults(edited).games.find((g) => g.id === 'advent-of-code').activeUntil, '2026-12-25');
 });
 
 test('model: formatScore', () => {

@@ -2,6 +2,9 @@ import { toDay } from './dates.js';
 
 export const DATA_VERSION = 1;
 const EPOCH = '1970-01-01T00:00:00.000Z';
+// Bump on built-in defaults that were corrected after release, so devices that already seeded the
+// old values pick up the fix; any later edit made in Settings still wins.
+const DEFAULTS_REVISED = '2026-12-03T23:00:00.000Z';
 
 // Seeds use an epoch timestamp so any edit synced from another device wins a merge.
 export const DEFAULT_GAMES = [
@@ -48,9 +51,9 @@ export const DEFAULT_GAMES = [
     detector: null,
     order: 3,
     archived: false,
-    addedOn: '2026-12-03',
-    activeUntil: '2026-12-31',
-    updatedAt: EPOCH,
+    addedOn: '2026-12-01',
+    activeUntil: '2026-12-12',
+    updatedAt: DEFAULTS_REVISED,
   },
   {
     id: 'advent-of-system-design',
@@ -61,9 +64,9 @@ export const DEFAULT_GAMES = [
     detector: null,
     order: 4,
     archived: false,
-    addedOn: '2026-12-03',
+    addedOn: '2026-12-01',
     activeUntil: '2026-12-31',
-    updatedAt: EPOCH,
+    updatedAt: DEFAULTS_REVISED,
   },
   {
     id: 'devmaxx-daily',
@@ -154,9 +157,11 @@ export const sameData = (a, b) => JSON.stringify(canonical(a)) === JSON.stringif
 
 export function withDefaults(data) {
   const d = normalize(data);
-  const ids = new Set(d.games.map((g) => g.id));
-  const missing = DEFAULT_GAMES.filter((g) => !ids.has(g.id));
-  return missing.length ? canonical({ ...d, games: [...d.games, ...missing] }) : d;
+  const byId = new Map(d.games.map((g) => [g.id, g]));
+  const stale = DEFAULT_GAMES.filter((g) => !byId.has(g.id) || (byId.get(g.id).updatedAt || EPOCH) < g.updatedAt);
+  if (!stale.length) return d;
+  const replaced = new Set(stale.map((g) => g.id));
+  return canonical({ ...d, games: [...d.games.filter((g) => !replaced.has(g.id)), ...stale] });
 }
 
 export const activeGames = (data) =>

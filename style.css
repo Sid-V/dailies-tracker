@@ -129,6 +129,18 @@ main { padding: 0 12px; }
 .mark { display: flex; gap: 8px; margin-top: 12px; flex-wrap: wrap; }
 .mark input { flex: 1 1 160px; }
 
+.catchup { display: flex; gap: 6px; margin-top: 10px; flex-wrap: wrap; align-items: center; }
+.chip {
+  font: inherit;
+  font-size: 0.85rem;
+  color: var(--text);
+  background: var(--panel-2);
+  border: 1px dashed var(--risk);
+  border-radius: 999px;
+  padding: 4px 10px;
+  cursor: pointer;
+}
+
 input, select {
   font: inherit;
   color: var(--text);

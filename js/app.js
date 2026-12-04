@@ -222,6 +222,7 @@ function renderToday(t) {
             ${e ? (e.source === 'manual' ? `<button class="btn" data-act="undo" data-game="${esc(g.id)}">Undo</button>` : '') : `<button class="btn" data-act="mark" data-game="${esc(g.id)}">Mark done</button>`}
           </div>
           ${markForm}
+          ${catchUp(g, s, t)}
         </li>`;
     })
     .join('');
@@ -237,6 +238,19 @@ function renderToday(t) {
     </section>
     ${hint}
     <ul class="cards">${cards || '<li class="empty">No games yet. Add one in Settings.</li>'}</ul>`;
+}
+
+// Seasonal puzzles (advent calendars) can be done late, so offer one-tap catch-up for missed days.
+function catchUp(g, s, t) {
+  if (!g.activeUntil) return '';
+  const missed = [];
+  for (let day = g.addedOn || t; day < t; day = addDays(day, 1)) if (!s.byDay.has(day)) missed.push(day);
+  if (!missed.length) return '';
+  const shown = missed.slice(-7);
+  return `<div class="catchup"><span class="muted small">Catch up:</span>
+      ${shown.map((day) => `<button class="chip" data-act="catchup" data-game="${esc(g.id)}" data-day="${esc(day)}">${esc(formatDay(day, { month: 'short', day: 'numeric' }))}</button>`).join('')}
+      ${missed.length > shown.length ? `<a class="muted small" href="#game/${encodeURIComponent(g.id)}">+${missed.length - shown.length} more</a>` : ''}
+    </div>`;
 }
 
 function renderStats(t) {
@@ -466,6 +480,8 @@ view.addEventListener('click', (ev) => {
     markingGame = el.dataset.game;
     render();
     view.querySelector(`[data-mark-form="${CSS.escape(markingGame)}"] input`)?.focus();
+  } else if (act === 'catchup') {
+    persist(setEntry(data, { gameId: el.dataset.game, day: el.dataset.day, source: 'manual' }));
   } else if (act === 'cancel-mark') {
     markingGame = null;
     render();

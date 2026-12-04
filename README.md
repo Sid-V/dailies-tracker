@@ -91,7 +91,9 @@ The companion never overwrites a day you edited or cleared by hand.
 
 For habits with no score (like the built-in **LeetCode daily**), tick **Done / not done only (no score)**. The card's **Mark done** then checks it off in one tap, the score fields and stats are hidden, and it counts toward the all-dailies streak and reminders from the day it was added.
 
-**Active from / Active until** limit an item to a date range. Built-in examples: **Advent of Code** and **Advent of System Design** run Dec 3–31, 2026, while **Devmaxx daily** runs every day. Outside its range, an item disappears from Today and reminders and doesn't count toward the all-dailies streak. Its history and final streak stay on the Stats page (marked "season over"). For next December, edit the dates in Settings.
+**Active from / Active until** limit an item to a date range. Built-in examples: **Advent of Code** runs Dec 1–12 and **Advent of System Design** Dec 1–31, 2026, while **Devmaxx daily** runs every day. Outside its range, an item disappears from Today and reminders and doesn't count toward the all-dailies streak. Its history and final streak stay on the Stats page (marked "season over"). For next December, edit the dates in Settings.
+
+Items with an end date also show **Catch up** buttons on their Today card for the most recent missed days, since advent puzzles can be done late. Tap one to tick off that day. Older days, or days after the season has ended, can be filled in from the item's calendar on the Stats page.
 
 To auto-detect a new game, add a detector to [userscript/dailies-companion.user.js](userscript/dailies-companion.user.js):
 1. Add its domain to the `// @match` lines.
