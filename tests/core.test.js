@@ -35,15 +35,29 @@ test('model: defaults are seeded once and are archivable', () => {
   assert.deepEqual(d.games.map((g) => g.id), [
     'catfishing',
     'farflung',
+    'maptap',
     'leetcode',
     'advent-of-code',
     'advent-of-system-design',
     'devmaxx-daily',
   ]);
   const archived = upsertGame(d, { ...d.games[0], archived: true });
-  assert.deepEqual(activeGames(withDefaults(archived)).map((g) => g.id).slice(0, 2), ['farflung', 'leetcode']);
+  assert.deepEqual(activeGames(withDefaults(archived)).map((g) => g.id).slice(0, 2), ['farflung', 'maptap']);
   assert.equal(hasScore(d.games.find((g) => g.id === 'leetcode')), false);
   assert.equal(hasScore(d.games[0]), true);
+});
+
+test('model: MapTap moves to third on existing devices and preserves later edits', () => {
+  const maptap = DEFAULT_GAMES.find((g) => g.id === 'maptap');
+  const old = { ...withDefaults(emptyData()), games: DEFAULT_GAMES.map((g) => g.id === 'maptap'
+    ? { ...g, order: 6, updatedAt: '1970-01-01T00:00:00.000Z' }
+    : g) };
+  const updated = withDefaults(old);
+  assert.deepEqual(gamesDueOn(updated, '2026-12-09').slice(0, 3).map((g) => g.id),
+    ['catfishing', 'farflung', 'maptap']);
+  assert.equal(merge(updated, old).games[2].id, 'maptap');
+  const edited = upsertGame(updated, { ...maptap, order: 10 }, at('2026-12-10T00:00:00Z'));
+  assert.equal(withDefaults(edited).games.at(-1).id, 'maptap');
 });
 
 test('model: merge keeps newest version per entry and honours tombstones', () => {
@@ -112,14 +126,13 @@ test('stats: future-dated entries are ignored until their day', () => {
   assert.deepEqual([s.total, s.best, s.longest], [1, 2, 1]);
 });
 
-test('stats: advent items run Dec 1–12 (Code) and Dec 1–31 (System Design), then stop counting', () => {
+test('stats: Advent of Code runs Dec 1–12, then stops counting', () => {
   const ids = (day) => gamesDueOn(withDefaults(emptyData()), day).map((g) => g.id);
   assert.ok(!ids('2026-11-30').includes('advent-of-code'));
-  assert.deepEqual(ids('2026-12-01').slice(3), ['advent-of-code', 'advent-of-system-design']);
+  assert.deepEqual(ids('2026-12-01').slice(3), ['advent-of-code']);
   assert.ok(ids('2026-12-12').includes('advent-of-code'));
-  assert.deepEqual(ids('2026-12-13').slice(3), ['advent-of-system-design', 'devmaxx-daily']);
-  assert.ok(ids('2026-12-31').includes('advent-of-system-design'));
-  assert.deepEqual(ids('2027-01-01').slice(3), ['devmaxx-daily']);
+  assert.deepEqual(ids('2026-12-13').slice(2), ['maptap', 'leetcode', 'devmaxx-daily']);
+  assert.deepEqual(ids('2027-01-01').slice(2), ['maptap', 'leetcode', 'devmaxx-daily']);
 
   // Do everything Dec 11–14; the all-dailies streak must survive Advent of Code ending.
   let d = withDefaults(emptyData());
@@ -143,6 +156,44 @@ test('model: corrected built-in defaults replace stale seeded copies but not use
 
   const edited = upsertGame(withDefaults(emptyData()), { ...fixed, activeUntil: '2026-12-25' }, at('2026-12-05T00:00:00Z'));
   assert.equal(withDefaults(edited).games.find((g) => g.id === 'advent-of-code').activeUntil, '2026-12-25');
+});
+
+test('model: System Design is archived on existing devices without losing history or returning after a stale merge', () => {
+  const old = {
+    games: [{
+      ...DEFAULT_GAMES.find((g) => g.id === 'advent-of-system-design'),
+      archived: false,
+      updatedAt: '2026-12-03T23:00:00.000Z',
+    }],
+    entries: [],
+  };
+  const played = setEntry(old, { gameId: 'advent-of-system-design', day: '2026-12-08' });
+  const updated = withDefaults(played);
+  assert.ok(!activeGames(updated).some((g) => g.id === 'advent-of-system-design'));
+  assert.ok(findEntry(updated, 'advent-of-system-design', '2026-12-08'));
+  assert.ok(!gamesDueOn(merge(updated, old), '2026-12-09').some((g) => g.id === 'advent-of-system-design'));
+  assert.ok(sameData(withDefaults(updated), updated));
+
+  const restored = upsertGame(updated, {
+    ...updated.games.find((g) => g.id === 'advent-of-system-design'),
+    archived: false,
+  }, at('2027-01-01T00:00:00Z'));
+  assert.equal(withDefaults(restored).games.find((g) => g.id === 'advent-of-system-design').archived, false);
+});
+
+test('stats: MapTap starts Dec 9 without changing earlier all-dailies requirements', () => {
+  let d = withDefaults(emptyData());
+  assert.ok(!gamesDueOn(d, '2026-12-08').some((g) => g.id === 'maptap'));
+  assert.ok(gamesDueOn(d, '2026-12-09').some((g) => g.id === 'maptap'));
+  for (const day of ['2026-12-08', '2026-12-09']) {
+    for (const g of gamesDueOn(d, day).filter((g) => g.id !== 'maptap')) {
+      d = setEntry(d, { gameId: g.id, day });
+    }
+  }
+  assert.equal(overallStats(d, '2026-12-09').allCurrent, 1);
+  d = setEntry(d, { gameId: 'maptap', day: '2026-12-09', score: 100 });
+  assert.equal(overallStats(d, '2026-12-09').allCurrent, 2);
+  assert.equal(findEntry(d, 'maptap', '2026-12-09').score, 100);
 });
 
 test('model: formatScore', () => {

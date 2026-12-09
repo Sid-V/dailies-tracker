@@ -63,10 +63,10 @@ export const DEFAULT_GAMES = [
     score: null,
     detector: null,
     order: 4,
-    archived: false,
+    archived: true,
     addedOn: '2026-12-01',
     activeUntil: '2026-12-31',
-    updatedAt: DEFAULTS_REVISED,
+    updatedAt: '2026-12-09T22:42:43.644Z',
   },
   {
     id: 'devmaxx-daily',
@@ -79,6 +79,18 @@ export const DEFAULT_GAMES = [
     archived: false,
     addedOn: '2026-12-03',
     updatedAt: EPOCH,
+  },
+  {
+    id: 'maptap',
+    name: 'MapTap',
+    url: 'https://maptap.gg/',
+    emoji: '🌍',
+    score: { label: 'pts', max: null },
+    detector: null,
+    order: 1.5,
+    archived: false,
+    addedOn: '2026-12-09',
+    updatedAt: '2026-12-09T22:54:54.403Z',
   },
 ];
 
