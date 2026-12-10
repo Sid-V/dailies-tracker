@@ -10,7 +10,7 @@ A tiny personal tracker for daily web games: [Catfishing](https://catfishing.net
 GitHub Pages (this repo, public)              Private repo (e.g. dailies-data)
   index.html, js/, style.css   ── REST ──▶      data.json
                                    ▲
-  Companion userscript ────────────┘  (runs on catfishing.net / farflung.game)
+  Companion userscript ────────────┘  (runs on catfishing.net / farflung.game / maptap.gg)
 ```
 
 ---
@@ -54,7 +54,7 @@ Do this once in every browser you use: Helium on desktop, and Safari on iPhone/i
 
 **iPhone / iPad (Safari)**
 1. Install **Userscripts** (free) from the App Store, open it once and pick a folder for scripts.
-2. iOS **Settings → Apps → Safari → Extensions → Userscripts**: turn it on and allow it on **All Websites** (or at least `catfishing.net`, `farflung.game` and your `github.io` site).
+2. iOS **Settings → Apps → Safari → Extensions → Userscripts**: turn it on and allow it on **All Websites** (or at least `catfishing.net`, `farflung.game`, `maptap.gg` and your `github.io` site).
 3. In Safari, open the tracker → **Settings → Install companion script**. Tap the Userscripts icon in the address bar and choose **Install**.
 4. Reload the tracker in Safari and accept the link prompt.
 5. Play the games **in Safari**. Other iOS browsers can't run userscripts.
@@ -77,6 +77,7 @@ The first time the companion runs on a game it also imports **past days** that g
 |---|---|---|---|
 | Catfishing | `game-<N>`, where N counts days from 2024-06-23 in local time (`game-881` = 2026-11-21) | `s === 1` | correct answers out of 10 |
 | Farflung | `farflung:record:v1:<profile>:log:YYYY-MM-DD` (rounds) and the matching `:run:` record | run is `done`, or 5 rounds are logged | sum of each round's `pts` |
+| MapTap | `maptap_history`, keyed by puzzle date | `gameType` is `daily`, all 5 rounds are saved, and a numeric `finalScore` is present | `finalScore` (not the sum of displayed round scores) |
 
 The companion never overwrites a day you edited or cleared by hand.
 
@@ -93,7 +94,7 @@ For habits with no score (like the built-in **LeetCode daily**), tick **Done / n
 
 **Active from / Active until** limit an item to a date range. Built-in examples: **Advent of Code** runs Dec 1–12, 2026, while **Devmaxx daily** runs every day. Outside its range, an item disappears from Today and reminders and doesn't count toward the all-dailies streak. Its history and final streak stay on the Stats page (marked "season over"). For next December, edit the dates in Settings.
 
-**Advent of System Design** is archived: it no longer appears on Today or in reminders, and existing entries are kept. **[MapTap](https://maptap.gg/)** is the third item, after Farflung, included from Dec 9, 2026, with manual **Mark done** and an optional points score (no companion auto-detection yet).
+**Advent of System Design** is archived: it no longer appears on Today or in reminders, and existing entries are kept. **[MapTap](https://maptap.gg/)** is the third item, after Farflung, included from Dec 9, 2026, with companion auto-detection and a points score. Update the companion to **1.1.0** (reinstall from Settings if needed), allow it on `maptap.gg`, then reload MapTap to import completed daily history. Puzzle dates come from the history keys, not UTC play timestamps.
 
 Items with an end date also show **Catch up** buttons on their Today card for the most recent missed days, since advent puzzles can be done late. Tap one to tick off that day. Older days, or days after the season has ended, can be filled in from the item's calendar on the Stats page.
 

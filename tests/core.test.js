@@ -56,8 +56,21 @@ test('model: MapTap moves to third on existing devices and preserves later edits
   assert.deepEqual(gamesDueOn(updated, '2026-12-09').slice(0, 3).map((g) => g.id),
     ['catfishing', 'farflung', 'maptap']);
   assert.equal(merge(updated, old).games[2].id, 'maptap');
-  const edited = upsertGame(updated, { ...maptap, order: 10 }, at('2026-12-10T00:00:00Z'));
+  const edited = upsertGame(updated, { ...maptap, order: 10 }, at('2026-12-10T03:00:00Z'));
   assert.equal(withDefaults(edited).games.at(-1).id, 'maptap');
+});
+
+test('model: MapTap auto-detection replaces the old manual default but preserves later settings', () => {
+  const data = withDefaults(emptyData());
+  const old = {
+    ...data,
+    games: data.games.map((g) => g.id === 'maptap'
+      ? { ...g, detector: null, updatedAt: '2026-12-09T22:54:54.403Z' }
+      : g),
+  };
+  assert.equal(withDefaults(old).games.find((g) => g.id === 'maptap').detector, 'maptap');
+  const edited = upsertGame(old, { id: 'maptap', detector: null }, at('2026-12-10T03:00:00Z'));
+  assert.equal(withDefaults(edited).games.find((g) => g.id === 'maptap').detector, null);
 });
 
 test('model: merge keeps newest version per entry and honours tombstones', () => {

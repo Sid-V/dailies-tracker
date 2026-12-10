@@ -143,6 +143,71 @@ test('companion: Farflung detector sums pts and reads date from key', () => {
   assert.equal(mixed.length, 0, "profile B's finished run must not complete profile A's partial log");
 });
 
+const MAPTAP_SAMPLE = {
+  roundData: [
+    { round: 1, cityName: 'Harvard University, Massachusetts, USA', score: 100, distance: 2, guesses: 1 },
+    { round: 2, cityName: 'Dar es Salaam, Tanzania', score: 92, distance: 367, guesses: 1 },
+    { round: 3, cityName: 'Ayacucho, Peru', score: 92, distance: 411, guesses: 1 },
+    { round: 4, cityName: 'Rangpur, Bangladesh', score: 94, distance: 290, guesses: 1 },
+    { round: 5, cityName: 'Potos\u00ed, Bolivia', score: 86, distance: 706, guesses: 1 },
+  ],
+  round: 5,
+  guesses: 0,
+  totalGuesses: 5,
+  totalScore: 916,
+  finalScore: 916,
+  finishSavesFired: true,
+  gameType: 'daily',
+};
+
+test('companion: MapTap imports history dates and final scores, including older saves', async () => {
+  const us = loadUserscript();
+  const older = { ...MAPTAP_SAMPLE, finalScore: 961 };
+  delete older.finishSavesFired;
+  const detected = us.detectMaptap(storeOf({
+    maptap_history: JSON.stringify({ '2026-06-02': older, '2026-12-09': MAPTAP_SAMPLE }),
+    maptap_lastPlayDate: '2026-12-10T02:23:00.385Z',
+    maptap_stats: '{"highScore":961}',
+  }));
+  assert.deepEqual(Array.from(detected, (e) => [e.gameId, e.day, e.score]), [
+    ['maptap', '2026-06-02', 961],
+    ['maptap', '2026-12-09', 916],
+  ]);
+  assert.equal(detected[1].details.rounds[4].distance, 706);
+  const gh = fakeGitHub();
+  const client = us.githubClient(cfg, gh.gmRequest);
+  assert.equal((await us.uploadDetected(client, detected)).length, 2);
+  assert.equal(findEntry(gh.json(), 'maptap', '2026-12-09').score, 916);
+  assert.equal((await us.uploadDetected(client, detected)).length, 0);
+});
+
+test('companion: MapTap skips incomplete, non-daily and invalid history, but logs zero scores', () => {
+  const us = loadUserscript();
+  for (const raw of [null, 'bad json', 'null', '[]', '"text"']) {
+    assert.equal(us.detectMaptap(storeOf({ maptap_history: raw })).length, 0);
+  }
+  const noFinal = { ...MAPTAP_SAMPLE };
+  delete noFinal.finalScore;
+  const invalidGames = [
+    null,
+    { ...MAPTAP_SAMPLE, gameType: 'practice' },
+    { ...MAPTAP_SAMPLE, roundData: MAPTAP_SAMPLE.roundData.slice(0, 4) },
+    { ...MAPTAP_SAMPLE, roundData: Array(5).fill(MAPTAP_SAMPLE.roundData[0]) },
+    { ...MAPTAP_SAMPLE, finalScore: '916' },
+    { ...MAPTAP_SAMPLE, finalScore: null },
+    noFinal,
+  ];
+  for (const game of invalidGames) {
+    assert.equal(us.detectMaptap(storeOf({ maptap_history: JSON.stringify({ '2026-12-09': game }) })).length, 0);
+  }
+  assert.equal(us.detectMaptap(storeOf({ maptap_history: JSON.stringify({ bad: MAPTAP_SAMPLE }) })).length, 0);
+  const zero = us.detectMaptap(storeOf({
+    maptap_history: JSON.stringify({ '2026-12-09': { ...MAPTAP_SAMPLE, finalScore: 0 } }),
+  }));
+  assert.equal(zero.length, 1);
+  assert.equal(zero[0].score, 0);
+});
+
 test('companion: never overrides manual edits or deletions, but refreshes auto scores', () => {
   const us = loadUserscript();
   let remote = setEntry(emptyData(), { gameId: 'catfishing', day: '2026-11-20', score: 7, source: 'manual' });

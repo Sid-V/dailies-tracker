@@ -1,12 +1,14 @@
 // ==UserScript==
 // @name         Dailies Companion
 // @namespace    dailies-tracker
-// @version      1.0.0
-// @description  Notices when you finish a daily game (Catfishing, Farflung) and logs it to your Dailies tracker's GitHub data file.
+// @version      1.1.0
+// @description  Notices when you finish a daily game (Catfishing, Farflung, MapTap) and logs it to your Dailies tracker's GitHub data file.
 // @match        https://catfishing.net/*
 // @match        https://www.catfishing.net/*
 // @match        https://farflung.game/*
 // @match        https://www.farflung.game/*
+// @match        https://maptap.gg/*
+// @match        https://www.maptap.gg/*
 // @match        https://*.github.io/*
 // @match        http://localhost/*
 // @match        http://127.0.0.1/*
@@ -22,7 +24,7 @@
 (function () {
   'use strict';
 
-  const VERSION = '1.0.0';
+  const VERSION = '1.1.0';
   const POLL_MS = 4000;
 
   // ---------- dates ----------
@@ -119,9 +121,31 @@
     return out;
   }
 
+  // History dates identify the puzzle day; lastPlayDate can be on a different UTC day.
+  function detectMaptap(store) {
+    const history = parseJson(store.get('maptap_history'));
+    if (!history || typeof history !== 'object' || Array.isArray(history)) return [];
+    const out = [];
+    for (const [day, game] of Object.entries(history)) {
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(day) || !game || game.gameType !== 'daily') continue;
+      if (!Number.isFinite(game.finalScore) || !Array.isArray(game.roundData) || game.roundData.length !== 5) continue;
+      if (!game.roundData.every((r, i) => r && r.round === i + 1)) continue;
+      out.push({
+        gameId: 'maptap',
+        day,
+        score: game.finalScore,
+        details: {
+          rounds: game.roundData.map((r) => ({ city: r.cityName, score: r.score, distance: r.distance, guesses: r.guesses })),
+        },
+      });
+    }
+    return out;
+  }
+
   const DETECTORS = [
     { gameId: 'catfishing', hosts: ['catfishing.net', 'www.catfishing.net'], name: 'Catfishing', detect: detectCatfishing },
     { gameId: 'farflung', hosts: ['farflung.game', 'www.farflung.game'], name: 'Farflung', detect: detectFarflung },
+    { gameId: 'maptap', hosts: ['maptap.gg', 'www.maptap.gg'], name: 'MapTap', detect: detectMaptap },
   ];
 
   // ---------- data merge ----------
@@ -375,7 +399,7 @@
 
   const testHook = typeof globalThis !== 'undefined' && globalThis.__DAILIES_TEST__;
   if (testHook && typeof testHook === 'object') {
-    Object.assign(testHook, { detectCatfishing, detectFarflung, applyDetected, uploadDetected, githubClient, addDays, b64DecodeUtf8, b64EncodeUtf8 });
+    Object.assign(testHook, { detectCatfishing, detectFarflung, detectMaptap, applyDetected, uploadDetected, githubClient, addDays, b64DecodeUtf8, b64EncodeUtf8 });
   } else {
     main();
   }

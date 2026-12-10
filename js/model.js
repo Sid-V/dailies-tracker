@@ -86,18 +86,18 @@ export const DEFAULT_GAMES = [
     url: 'https://maptap.gg/',
     emoji: '🌍',
     score: { label: 'pts', max: null },
-    detector: null,
+    detector: 'maptap',
     order: 1.5,
     archived: false,
     addedOn: '2026-12-09',
-    updatedAt: '2026-12-09T22:54:54.403Z',
+    updatedAt: '2026-12-10T02:27:42.569Z',
   },
 ];
 
 // `score: null` marks a plain done / not-done item.
 export const hasScore = (game) => !!game && game.score !== null && game.score !== false;
 
-export const DETECTORS = ['catfishing', 'farflung'];
+export const DETECTORS = ['catfishing', 'farflung', 'maptap'];
 
 export const emptyData = () => ({ version: DATA_VERSION, games: [], entries: [] });
 
