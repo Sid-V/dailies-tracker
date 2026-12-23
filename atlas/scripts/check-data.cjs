@@ -1,5 +1,5 @@
 // Run with: node atlas/scripts/check-data.cjs [--links]
-// Checks that every lesson is complete and consistent. --links also requests each source URL.
+// Checks that every lesson is complete and consistent. --links also checks each source URL and Wikipedia article.
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
@@ -8,7 +8,7 @@ const root = path.join(__dirname, '..');
 const context = { window: {} };
 context.window = context;
 vm.createContext(context);
-for (const file of ['vendor/world-50m.js', 'data/core.js', 'data/level1.js', 'data/level2.js', 'data/level3.js']) {
+for (const file of ['vendor/world-50m.js', 'data/core.js', 'data/level1.js', 'data/level2.js', 'data/level3.js', 'data/links.js']) {
   vm.runInContext(fs.readFileSync(path.join(root, file), 'utf8'), context, { filename: file });
 }
 
@@ -46,6 +46,43 @@ for (const c of ATLAS.countries) {
   }
 }
 
+async function checkPhrases() {
+  const { splitLink, withLinks } = await import('../wiki.js');
+  for (const id of Object.keys(ATLAS.links)) if (!seen.has(id)) problems.push(`links for unknown lesson ${id}`);
+  for (const c of ATLAS.countries) {
+    const entries = ATLAS.links[c.id] || [];
+    if (!entries.length) problems.push(`${c.id}: no Wikipedia links`);
+    const text = JSON.stringify(c);
+    const linked = JSON.stringify(withLinks(c, entries));
+    for (const [phrase, article] of entries.map(splitLink)) {
+      if (!text.includes(phrase) || !linked.includes(`Wikipedia: ${article}\\"`)) problems.push(`${c.id}: "${phrase}" is never linked`);
+    }
+  }
+  return [...new Set(Object.values(ATLAS.links).flat().map(entry => splitLink(entry)[1]))];
+}
+
+async function checkArticles(titles) {
+  for (let i = 0; i < titles.length; i += 50) {
+    const query = new URLSearchParams({
+      action: 'query', format: 'json', formatversion: '2', redirects: '1',
+      prop: 'pageprops', ppprop: 'disambiguation', titles: titles.slice(i, i + 50).join('|')
+    });
+    const request = () => fetch(`https://en.wikipedia.org/w/api.php?${query}`, { headers: { 'User-Agent': 'atlas-link-check/1.0' } });
+    let response = await request();
+    for (let tries = 0; response.status === 429 && tries < 4; tries++) {
+      const seconds = Number(response.headers.get('retry-after')) || 10;
+      await new Promise(r => setTimeout(r, seconds * 1000));
+      response = await request();
+    }
+    if (!response.ok) throw new Error(`Wikipedia answered ${response.status}`);
+    await new Promise(r => setTimeout(r, 2000));
+    for (const page of (await response.json()).query.pages) {
+      if (page.missing) problems.push(`no Wikipedia article "${page.title}"`);
+      if (page.pageprops) problems.push(`"${page.title}" is a disambiguation page`);
+    }
+  }
+}
+
 async function checkLinks() {
   const urls = new Set(ATLAS.countries.flatMap(c => c.sources.map(s => s.u).filter(Boolean)));
   for (const url of urls) {
@@ -57,7 +94,11 @@ async function checkLinks() {
 }
 
 (async () => {
-  if (process.argv.includes('--links')) await checkLinks();
+  const articles = await checkPhrases();
+  if (process.argv.includes('--links')) {
+    await checkArticles(articles);
+    await checkLinks();
+  }
   console.log(`${ATLAS.countries.length} lessons checked. Glossary terms not used in a lesson: ${
     Object.keys(ATLAS.glossary).filter(t => !usedTerms.has(t)).join(', ') || 'none'}`);
   if (problems.length) {

@@ -3,6 +3,7 @@ import { LS_DATA, loadData, saveData } from '../js/local.js';
 import { gameStats } from '../js/stats.js';
 import { GAME_ID, completeLesson, lessonsOn, markDay, readProgress, resetLessons, saveTrivia } from './progress.js';
 import { createSync } from './sync.js';
+import { withLinks } from './wiki.js';
 
 (() => {
   const $ = id => document.getElementById(id);
@@ -12,7 +13,7 @@ import { createSync } from './sync.js';
   const MIN_LESSONS_FOR_REVIEW = 3;
   const STEPS = ['Beginnings', 'Rulers', 'Resistance', 'Legacy', 'Quiz'];
 
-  const lessons = ATLAS.countries;
+  const lessons = ATLAS.countries.map(c => withLinks(c, ATLAS.links[c.id]));
   const byId = new Map(lessons.map(c => [c.id, c]));
   const stacked = matchMedia('(max-width: 900px)');
 
@@ -215,8 +216,7 @@ import { createSync } from './sync.js';
           ${swatch(colorOf(p))}
           <span class="when">${years(p)}</span>
           <span class="who">${p.label}${p.p ? ` <small>${ATLAS.powers[p.p].name}${p.partial ? ', part of the territory' : ''}</small>` : ''}</span>
-          <span class="what">${p.n}</span>
-        </button></li>`).join('')}</ol>
+        </button><p class="what">${p.n}</p></li>`).join('')}</ol>
       <h2>Life under colonial rule</h2><p>${rich(c.rule)}</p>`,
     3: c => `
       <h2>Resistance</h2><p>${rich(c.resistance)}</p>
