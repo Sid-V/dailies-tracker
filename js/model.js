@@ -92,12 +92,24 @@ export const DEFAULT_GAMES = [
     addedOn: '2026-12-09',
     updatedAt: '2026-12-10T02:27:42.569Z',
   },
+  {
+    id: 'atlas',
+    name: 'Atlas of Empires',
+    url: 'https://sid-v.github.io/dailies-tracker/atlas/',
+    emoji: '🧭',
+    score: null,
+    detector: 'atlas',
+    order: 6,
+    archived: false,
+    addedOn: '2026-12-23',
+    updatedAt: EPOCH,
+  },
 ];
 
 // `score: null` marks a plain done / not-done item.
 export const hasScore = (game) => !!game && game.score !== null && game.score !== false;
 
-export const DETECTORS = ['catfishing', 'farflung', 'maptap'];
+export const DETECTORS = ['catfishing', 'farflung', 'maptap', 'atlas'];
 
 export const emptyData = () => ({ version: DATA_VERSION, games: [], entries: [] });
 

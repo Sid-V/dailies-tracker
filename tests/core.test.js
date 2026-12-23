@@ -40,6 +40,7 @@ test('model: defaults are seeded once and are archivable', () => {
     'advent-of-code',
     'advent-of-system-design',
     'devmaxx-daily',
+    'atlas',
   ]);
   const archived = upsertGame(d, { ...d.games[0], archived: true });
   assert.deepEqual(activeGames(withDefaults(archived)).map((g) => g.id).slice(0, 2), ['farflung', 'maptap']);
@@ -100,7 +101,7 @@ test('model: upsertGame creates unique ids and appends order', () => {
   d = upsertGame(d, { name: 'Far Flung', url: 'https://y.test' });
   const ids = d.games.map((g) => g.id);
   assert.ok(ids.includes('far-flung') && ids.includes('far-flung-2'));
-  assert.equal(d.games.at(-1).order, 7);
+  assert.equal(d.games.at(-1).order, 8);
 });
 
 test('model: tombstone wins a timestamp tie; slow clocks still overwrite', () => {
@@ -145,7 +146,7 @@ test('stats: Advent of Code runs Dec 1–12, then stops counting', () => {
   assert.deepEqual(ids('2026-12-01').slice(3), ['advent-of-code']);
   assert.ok(ids('2026-12-12').includes('advent-of-code'));
   assert.deepEqual(ids('2026-12-13').slice(2), ['maptap', 'leetcode', 'devmaxx-daily']);
-  assert.deepEqual(ids('2027-01-01').slice(2), ['maptap', 'leetcode', 'devmaxx-daily']);
+  assert.deepEqual(ids('2027-01-01').slice(2), ['maptap', 'leetcode', 'devmaxx-daily', 'atlas']);
 
   // Do everything Dec 11–14; the all-dailies streak must survive Advent of Code ending.
   let d = withDefaults(emptyData());

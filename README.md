@@ -87,6 +87,21 @@ The companion never overwrites a day you edited or cleared by hand.
 
 ---
 
+## Atlas of Empires
+A 30-lesson course on colonial history, hosted with the tracker at `/atlas/` and included in the dailies from Dec 23, 2026. Finishing one lesson and its quiz marks the day done, and you can carry on to more. After all 30, a five-question review marks the day done instead.
+
+It uses the GitHub connection saved in the tracker's Settings, so it needs **no companion script**. The lessons are public like the rest of this repo; progress goes to your private `data.json`:
+
+| `gameId` | Meaning |
+|---|---|
+| `atlas` | the daily item, one entry per day |
+| `atlas:<country>` | a finished lesson, with its best quiz score that day |
+| `atlas-trivia` | a best full trivia round |
+
+To add or edit lessons, see [atlas/README.md](atlas/README.md).
+
+---
+
 ## Adding another game
 **Settings → Games → ＋ Add a game**: name, URL, emoji, score label and max (e.g. `correct` out of `10`). It appears on Today with manual **Mark done**.
 

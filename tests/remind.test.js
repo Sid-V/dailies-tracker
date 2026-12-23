@@ -89,7 +89,7 @@ test('remind: seasonal and archived items are excluded while MapTap is included 
   assert.equal(title('2026-12-08'), 'Still to play: Advent of Code, Devmaxx daily');
   assert.equal(title('2026-12-10'), 'Still to play: MapTap, Advent of Code, Devmaxx daily');
   assert.equal(title('2026-12-20'), 'Still to play: MapTap, Devmaxx daily');
-  assert.equal(title('2027-01-10'), 'Still to play: MapTap, Devmaxx daily');
+  assert.equal(title('2027-01-10'), 'Still to play: MapTap, Devmaxx daily, Atlas of Empires');
 });
 
 test('remind: archived games are ignored', () => {

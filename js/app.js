@@ -4,7 +4,6 @@ import {
   activeGames,
   gamesDueOn,
   canonical,
-  emptyData,
   findEntry,
   formatScore,
   hasScore,
@@ -14,14 +13,11 @@ import {
   sameData,
   setEntry,
   upsertGame,
-  withDefaults,
 } from './model.js';
 import { gameStats, overallStats } from './stats.js';
 import { GitHubStore, syncData } from './github.js';
+import { LS_CONFIG, LS_DATA, LS_LAST_SYNC, loadData, readJson, saveData } from './local.js';
 
-const LS_DATA = 'dailies:data';
-const LS_CONFIG = 'dailies:config';
-const LS_LAST_SYNC = 'dailies:lastSync';
 const COMPANION_PATH = 'userscript/dailies-companion.user.js';
 
 const view = document.getElementById('view');
@@ -29,15 +25,7 @@ const syncBtn = document.getElementById('sync-status');
 const dayDialog = document.getElementById('day-dialog');
 const dayForm = document.getElementById('day-form');
 
-const readJson = (key) => {
-  try {
-    return JSON.parse(localStorage.getItem(key) || 'null');
-  } catch {
-    return null;
-  }
-};
-
-let data = withDefaults(readJson(LS_DATA) || emptyData());
+let data = loadData();
 let config = readJson(LS_CONFIG);
 let sync = { status: config ? 'idle' : 'off', message: '', at: localStorage.getItem(LS_LAST_SYNC) };
 let companion = document.documentElement.dataset.dailiesCompanion || null;
@@ -59,6 +47,10 @@ const safeUrl = (u) => {
   }
 };
 
+// Pages on this site open in the same window: a new one from the iOS home-screen app may not share its storage.
+const playTarget = (u) =>
+  safeUrl(u).startsWith(`${location.origin}/`) ? '' : 'target="_blank" rel="noopener noreferrer"';
+
 const parseScore = (v) => {
   if (v === null || v === undefined || String(v).trim() === '') return null;
   const n = Number(v);
@@ -68,8 +60,7 @@ const parseScore = (v) => {
 const fmtNum = (n) => (n === null || n === undefined ? '–' : Number.isInteger(n) ? String(n) : n.toFixed(1));
 
 function persist(next, { push = true } = {}) {
-  data = canonical(next);
-  localStorage.setItem(LS_DATA, JSON.stringify(data));
+  data = saveData(next);
   render();
   if (push) scheduleSync();
 }
@@ -99,11 +90,11 @@ async function runSync() {
   renderSync();
   syncing = (async () => {
     try {
+      data = saveData(data);
       const store = new GitHubStore(config);
       const result = await syncData(store, data, { message: `Dailies sync ${new Date().toISOString()}` });
       // Keep anything logged locally while the request was in flight.
-      data = canonical(withDefaults(merge(result.data, data)));
-      localStorage.setItem(LS_DATA, JSON.stringify(data));
+      data = saveData(merge(result.data, data));
       const at = new Date().toISOString();
       localStorage.setItem(LS_LAST_SYNC, at);
       sync = { status: 'ok', message: '', at };
@@ -145,7 +136,8 @@ function afterPlayCheck() {
   pendingPlay = null;
   const game = activeGames(data).find((g) => g.id === gameId);
   if (!game || findEntry(data, gameId, day)) return;
-  const autoExpected = companion && game.detector;
+  // The atlas logs itself; the other games need the companion script.
+  const autoExpected = game.detector === 'atlas' || (companion && game.detector);
   if (!autoExpected && route().name === 'today') {
     markingGame = gameId;
     render();
@@ -218,7 +210,7 @@ function renderToday(t) {
           </div>
           <div class="card-body">${status}</div>
           <div class="card-actions">
-            <a class="btn primary" href="${esc(safeUrl(g.url))}" target="_blank" rel="noopener noreferrer" data-act="play" data-game="${esc(g.id)}">${hasScore(g) ? 'Play' : 'Open'} ↗</a>
+            <a class="btn primary" href="${esc(safeUrl(g.url))}" ${playTarget(g.url)} data-act="play" data-game="${esc(g.id)}">${hasScore(g) ? 'Play' : 'Open'} ↗</a>
             ${e ? (e.source === 'manual' ? `<button class="btn" data-act="undo" data-game="${esc(g.id)}">Undo</button>` : '') : `<button class="btn" data-act="mark" data-game="${esc(g.id)}">Mark done</button>`}
           </div>
           ${markForm}
@@ -315,7 +307,7 @@ function renderGame(id, t) {
       <div class="game-title">
         <span class="emoji big">${esc(g.emoji || '🎮')}</span>
         <h2>${esc(g.name)}</h2>
-        <a class="btn primary" href="${esc(safeUrl(g.url))}" target="_blank" rel="noopener noreferrer" data-act="play" data-game="${esc(g.id)}">Play ↗</a>
+        <a class="btn primary" href="${esc(safeUrl(g.url))}" ${playTarget(g.url)} data-act="play" data-game="${esc(g.id)}">Play ↗</a>
       </div>
       <div class="grid">
         ${tile('Current streak', s.current)}
@@ -605,6 +597,7 @@ window.addEventListener('hashchange', () => {
 });
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState !== 'visible') return;
+  data = saveData(data);
   render();
   if (config) runSync();
   else afterPlayCheck();
@@ -612,7 +605,7 @@ document.addEventListener('visibilitychange', () => {
 window.addEventListener('online', () => config && runSync());
 window.addEventListener('storage', (e) => {
   if (e.key === LS_DATA) {
-    data = withDefaults(readJson(LS_DATA) || emptyData());
+    data = loadData();
     render();
   }
 });
@@ -638,6 +631,6 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') {
   navigator.serviceWorker.register('sw.js').catch(() => {});
 }
 
-localStorage.setItem(LS_DATA, JSON.stringify(data));
+data = saveData(data);
 render();
 if (config) runSync();
